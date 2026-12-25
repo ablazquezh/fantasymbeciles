@@ -279,13 +279,14 @@ const LeaguePage: NextPage<LeagueProps> = ({dbleague, topScorers, leagueTable, d
     
   }, [players]);
 
-  //const hasRun = useRef(false);
+  const scheduleCreated = useRef(false);
   useEffect(() => {
     
     //if (hasRun.current) return;
     //hasRun.current = true;
     if(dbmatches.length === 0){
-      if(schedule === null){
+      if(schedule === null && !scheduleCreated.current){
+      scheduleCreated.current = true;
       const generatedSchedule = generateRoundRobinSchedule(leagueTableInfo.map(team => team.team_name))
       setSchedule( generatedSchedule )
 
@@ -356,10 +357,24 @@ const LeaguePage: NextPage<LeagueProps> = ({dbleague, topScorers, leagueTable, d
     setView("match");
   };
 
-  const handleBackClick = (view: string) => {
+  const handleBackClick = async (view: string) => {
 
     //setMatchInfo(null);
     if(view === "match"){
+      // Make sure the matches exist in the DB (and are marked as played) before
+      // saving goals, cards, injuries or bonus, which reference match_id_fk.
+      try {
+        const matchRecords: MatchRecords[] = matchRecordGenerator(schedule!, leagueTable, leagueId as string);
+        const res = await fetch("/api/upsertmatches", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ records: matchRecords }),
+        });
+        if (!res.ok) console.error("Error upserting matches:", await res.text());
+      } catch (error) {
+        console.error("Request failed:", error);
+      }
+
       // POST GOALS
       const goalRecords: GoalRecords[] = goalRecordGenerator(schedule!, leagueTable, leagueTeamsInfo);
       console.log(leagueTable)
