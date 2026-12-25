@@ -125,19 +125,10 @@ import modalStyle from '../types/ModalStyle';
 
     const [leagueName, setLeagueName] = useState('');
 
-    const leagueIdx = leagues.length > 0 ? leagues[leagues.length - 1].ID +1 : 1;
     
 
 
     const handleCreateLeague = async() => {
-
-      const leagueParticipantRecords = users
-      .filter((user): user is { user_name: string; ID: number } => user.user_name !== null)
-      .map((user) => ({
-        user_ID_fk: user.ID,
-        team_ID_fk: localOptions[user.user_name as string]?.[1],
-        league_ID_fk: leagueIdx
-      }));
 
       const hasMatch = leagues.some((obj) => obj.league_name === leagueName);
       if (hasMatch) {
@@ -186,6 +177,16 @@ import modalStyle from '../types/ModalStyle';
         return;
       }
       
+      // Use the real ID returned by the DB (auto-increment can skip values, so
+      // predicting it as "last ID + 1" on the client can point to a missing league).
+      const leagueParticipantRecords = users
+      .filter((user): user is { user_name: string; ID: number } => user.user_name !== null)
+      .map((user) => ({
+        user_ID_fk: user.ID,
+        team_ID_fk: localOptions[user.user_name as string]?.[1],
+        league_ID_fk: leagueData.ID as number
+      }));
+
       const response2 = await fetch("/api/createleagueparticipants", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -203,7 +204,7 @@ import modalStyle from '../types/ModalStyle';
         console.warn("No participants inserted");
         return;
       }
-      router.push(`/playerSelection?leagueId=${leagueIdx}`);
+      router.push(`/playerSelection?leagueId=${leagueData.ID}`);
 
     /*
       try {
