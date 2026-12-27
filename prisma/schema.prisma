@@ -69,12 +69,17 @@ model leagues {
   draw_bonus             Int?
   game                   String?               @db.VarChar(50)
   created_at             DateTime?             @default(now()) @db.Timestamp(0)
+  finished               Boolean               @default(false)
+  winner_team_id_fk      Int?
+  winner_team            teams?                @relation("league_winner", fields: [winner_team_id_fk], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "leagues_ibfk_winner_team")
   diagram_positions      diagram_positions[]
   league_participants    league_participants[]
   market                 market[]
   matches                matches[]
   player_transfers       player_transfers[]
   team_budget            team_budget[]
+
+  @@index([winner_team_id_fk], map: "winner_team_id_fk")
 }
 
 model market {
@@ -194,6 +199,7 @@ model teams {
   goals                                     goals[]
   injuries                                  injuries[]
   league_participants                       league_participants[]
+  leagues_won                               leagues[]             @relation("league_winner")
   matches_matches_local_team_id_fkToteams   matches[]             @relation("matches_local_team_id_fkToteams")
   matches_matches_visitor_team_id_fkToteams matches[]             @relation("matches_visitor_team_id_fkToteams")
   player_transfers                          player_transfers[]
