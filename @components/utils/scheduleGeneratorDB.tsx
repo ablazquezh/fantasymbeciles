@@ -49,11 +49,21 @@ export default function generateScheduleFromDB(matches: MatchRecords[], dbcards:
       ida: [],
       vuelta: []
     };
+    // Matchdays per leg depend on the number of teams: n-1 if n is even, n if n is odd
+    // (one team rests each matchday). 4 teams -> 3, 5 teams -> 5, 6 teams -> 5.
+    const teamIds = new Set<number | null>();
+    matches.forEach((m) => {
+      teamIds.add(m.local_team_id_fk);
+      teamIds.add(m.visitor_team_id_fk);
+    });
+    const numTeams = teamIds.size;
+    const matchdaysPerLeg = numTeams % 2 === 0 ? numTeams - 1 : numTeams;
+
     // Group matches by matchday
     matches.forEach((match) => {
 
       const matchday = match.matchday!;
-      const stage = matchday! <= 3 ? "ida" : "vuelta"; // Determine stage (ida or vuelta)
+      const stage = matchday <= matchdaysPerLeg ? "ida" : "vuelta"; // Determine stage (ida or vuelta)
 
       const {goalList: lGoalList, yCardList: lYCardList, rCardList: lRCardList, injuryList: lInjuryList} = getScheduleInfo(match, dbgoals, dbcards, dbinjuries, participants, match.local_team_id_fk!)
       const {goalList: vGoalList, yCardList: vYCardList, rCardList: vRCardList, injuryList: vInjuryList} = getScheduleInfo(match, dbgoals, dbcards, dbinjuries, participants, match.visitor_team_id_fk!)
