@@ -40,6 +40,7 @@ const TrophyRoom: React.FC<TrophyRoomProps> = () => {
     const [historyData, setHistoryData] = useState<HistoryData[]>([]);
     const [leagueOptions, setLeagueOptions] = useState<{ ID: number; league_name: string; created_at: string }[]>([]);
     const [since, setSince] = useState<string>("");
+    const [until, setUntil] = useState<string>("");
 
     // Leagues available for the "Desde" filter, oldest first
     useEffect(() => {
@@ -58,12 +59,15 @@ const TrophyRoom: React.FC<TrophyRoomProps> = () => {
         const fetchHistory = async () => {
             const params = new URLSearchParams({ leagueType: "raw" });
             if (since) params.set("since", since);
+            if (until) params.set("until", until);
             const res = await fetch(`/api/userhistory?${params.toString()}`);
             const data = await res.json();
             setHistoryData(Array.isArray(data) ? data : []);
         };
         fetchHistory();
-    }, [since]);
+    }, [since, until]);
+
+    const invalidRange = !!since && !!until && since > until;
 
     const columns = Object.keys(columnNames)
 
@@ -78,25 +82,35 @@ const TrophyRoom: React.FC<TrophyRoomProps> = () => {
   }}
 >
   <Box sx={{ width: "100%" }}>
-  <FormControl size="small" sx={{ minWidth: 320, mb: 2 }}>
-    <InputLabel id="since-label">Desde</InputLabel>
-    <Select
-      labelId="since-label"
-      label="Desde"
-      value={since}
-      onChange={(e) => setSince(e.target.value as string)}
-    >
-      <MenuItem value="">Todas las ligas</MenuItem>
-      {leagueOptions.map((l) => {
-        const date = new Date(l.created_at);
-        return (
-          <MenuItem key={l.ID} value={date.toISOString().slice(0, 10)}>
-            {l.league_name?.trim()} ({date.toLocaleDateString("es-ES")})
-          </MenuItem>
-        );
-      })}
-    </Select>
-  </FormControl>
+  <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", mb: 2 }}>
+    {([
+      { id: "since", label: "Desde", value: since, set: setSince, empty: "Todas las ligas" },
+      { id: "until", label: "Hasta", value: until, set: setUntil, empty: "Sin límite" },
+    ] as const).map((f) => (
+      <FormControl key={f.id} size="small" sx={{ minWidth: 320 }} error={invalidRange}>
+        <InputLabel id={`${f.id}-label`}>{f.label}</InputLabel>
+        <Select
+          labelId={`${f.id}-label`}
+          label={f.label}
+          value={f.value}
+          onChange={(e) => f.set(e.target.value as string)}
+        >
+          <MenuItem value="">{f.empty}</MenuItem>
+          {leagueOptions.map((l) => {
+            const date = new Date(l.created_at);
+            return (
+              <MenuItem key={l.ID} value={date.toISOString().slice(0, 10)}>
+                {l.league_name?.trim()} ({date.toLocaleDateString("es-ES")})
+              </MenuItem>
+            );
+          })}
+        </Select>
+      </FormControl>
+    ))}
+  </Box>
+  {invalidRange && (
+    <Box sx={{ color: "error.main", mb: 2 }}>"Desde" es posterior a "Hasta": no hay ligas en ese rango.</Box>
+  )}
   <TableContainer sx={{ overflowY: "auto" }}>
     <Table stickyHeader>
       <TableHead>
