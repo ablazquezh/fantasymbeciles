@@ -3,15 +3,17 @@ import { Box, IconButton, Tooltip, Typography } from "@mui/material";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { AnimatePresence, motion } from "framer-motion";
+import type { AwardKey } from "@/lib/yearlyAwards";
 
 interface CabinetUser {
   user_id: number;
   user_name: string;
   legacy: number;
   trophies: { league_id: number; league_name: string; created_at: string }[];
+  awards: { award: AwardKey; year: number; value: number | null }[];
 }
 
-type CabinetItem = { key: string; legacy: boolean; title: React.ReactNode };
+type CabinetItem = { key: string; img: string; alt: string; scale: number; title: React.ReactNode };
 
 const TROPHIES_PER_SHELF = 4;
 const MIN_SHELVES = 2;
@@ -21,16 +23,41 @@ const IMG_TROPHY = `${IMG_BASE}/trophyroom_trofeo.png`;          // registered l
 const IMG_TROPHY_LEGACY = `${IMG_BASE}/trophyroom_trofeobn.png`; // "blanco y negro" league
 const IMG_SHELF = `${IMG_BASE}/trophyroom_vitrina.png`;
 
+// Width/height of each (trimmed) image. All trophies are scaled to the same visual area as the
+// Pichichi one, keeping proportions: wide images end up shorter, tall ones keep the full height.
+const ASPECT = {
+  trophy: 208 / 340,
+  trophyLegacy: 223 / 340,
+  pepe: 358 / 340,
+  nadaplete: 228 / 340,
+  pichichi: 210 / 340,
+  bus: 611 / 340,
+};
+const REF_ASPECT = ASPECT.pichichi;
+const scaleFor = (aspect: number) => Math.sqrt(REF_ASPECT / aspect);
+
+// Yearly awards: image + tooltip texts
+const AWARDS: Record<AwardKey, { img: string; scale: number; name: string; desc?: string; unit?: string }> = {
+  pepe: { img: `${IMG_BASE}/trophyroom_pepe.png`, scale: scaleFor(ASPECT.pepe), name: "Copa Pepe", desc: "Leñador del año", unit: "puntos leña (rojas x2, amarillas x1)" },
+  nadaplete: { img: `${IMG_BASE}/trophyroom_nadaplete.png`, scale: scaleFor(ASPECT.nadaplete), name: "Nadaplete" },
+  pichichi: { img: `${IMG_BASE}/trophyroom_pichichi.png`, scale: scaleFor(ASPECT.pichichi), name: "Copa Pichichi", desc: "Máximo goleador del año", unit: "goles" },
+  bus: { img: `${IMG_BASE}/trophyroom_bus.png`, scale: scaleFor(ASPECT.bus), name: "Copa Bus", desc: "Menos goles recibidos del año", unit: "goles recibidos" },
+};
+
 const toItems = (u: CabinetUser): CabinetItem[] => [
   // Pre-app leagues first: they are the oldest
   ...Array.from({ length: u.legacy }, (_, i) => ({
     key: `legacy-${i}`,
-    legacy: true,
+    img: IMG_TROPHY_LEGACY,
+    scale: scaleFor(ASPECT.trophyLegacy),
+    alt: "Liga en blanco y negro",
     title: <strong>Liga en blanco y negro</strong>,
   })),
   ...u.trophies.map((t) => ({
     key: `league-${t.league_id}`,
-    legacy: false,
+    img: IMG_TROPHY,
+    scale: scaleFor(ASPECT.trophy),
+    alt: "Copa",
     title: (
       <>
         <strong>{t.league_name}</strong>
@@ -39,6 +66,35 @@ const toItems = (u: CabinetUser): CabinetItem[] => [
       </>
     ),
   })),
+  // Yearly awards after the league trophies
+  ...(u.awards ?? []).map((a) => {
+    const def = AWARDS[a.award];
+    return {
+      key: `award-${a.award}-${a.year}`,
+      img: def.img,
+      scale: def.scale,
+      alt: def.name,
+      title: (
+        <>
+          <strong>
+            {def.name} {a.year}
+          </strong>
+          {def.desc ? (
+            <>
+              <br />
+              {def.desc}
+            </>
+          ) : null}
+          {a.value != null && def.unit ? (
+            <>
+              <br />
+              {a.value} {def.unit}
+            </>
+          ) : null}
+        </>
+      ),
+    };
+  }),
 ];
 
 const chunk = <T,>(arr: T[], size: number): T[][] => {
@@ -57,9 +113,6 @@ const Cabinet: React.FC<{ user: CabinetUser }> = ({ user }) => {
       <Box sx={{ textAlign: "center", mb: 2 }}>
         <Typography variant="h4" sx={{ fontWeight: "bold" }}>
           {user.user_name}
-        </Typography>
-        <Typography variant="subtitle1" color="text.secondary">
-          {items.length === 0 ? "Aún sin ligas ganadas" : `${items.length} ${items.length === 1 ? "liga ganada" : "ligas ganadas"}`}
         </Typography>
       </Box>
 
@@ -108,15 +161,19 @@ const Cabinet: React.FC<{ user: CabinetUser }> = ({ user }) => {
                     leaveTouchDelay={2500}
                   >
                     <motion.img
-                      src={item.legacy ? IMG_TROPHY_LEGACY : IMG_TROPHY}
-                      alt={item.legacy ? "Liga en blanco y negro" : "Copa"}
+                      src={item.img}
+                      alt={item.alt}
                       draggable={false}
                       whileHover={{ y: -8, scale: 1.06 }}
                       transition={{ type: "spring", stiffness: 300, damping: 18 }}
                       style={{
-                        height: "100%",
+                        height: `${(item.scale * 100).toFixed(1)}%`,
                         width: "auto",
+                        minWidth: 0,
+                        maxWidth: "100%",
+                        flexShrink: 1,
                         objectFit: "contain",
+                        objectPosition: "center bottom",
                         cursor: "pointer",
                         filter: "drop-shadow(0 6px 6px rgba(0,0,0,.6))",
                       }}
