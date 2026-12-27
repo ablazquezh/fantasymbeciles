@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Box, IconButton, Tooltip, Typography } from "@mui/material";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from "framer-motion";
 import type { AwardKey } from "@/lib/yearlyAwards";
 
 interface CabinetUser {
@@ -108,6 +108,26 @@ const Cabinet: React.FC<{ user: CabinetUser }> = ({ user }) => {
   const items = toItems(user);
   const shelves = chunk(items, TROPHIES_PER_SHELF);
 
+  // Spotlight that follows the pointer (smoothed with a spring); rests near the top centre.
+  const REST_X = 50;
+  const REST_Y = 30;
+  const mx = useMotionValue(REST_X);
+  const my = useMotionValue(REST_Y);
+  const sx = useSpring(mx, { stiffness: 120, damping: 22 });
+  const sy = useSpring(my, { stiffness: 120, damping: 22 });
+  const light = useMotionTemplate`radial-gradient(circle at ${sx}% ${sy}%, rgba(255,214,150,.32) 0%, rgba(255,214,150,.10) 22%, transparent 50%)`;
+  const shade = useMotionTemplate`radial-gradient(circle at ${sx}% ${sy}%, transparent 0%, rgba(0,0,0,.42) 90%)`;
+  const glassX = useTransform(sx, [0, 100], [-40, 40]); // glass reflection drifts with the light
+  const onMove = (e: React.PointerEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    mx.set(((e.clientX - r.left) / r.width) * 100);
+    my.set(((e.clientY - r.top) / r.height) * 100);
+  };
+  const onLeave = () => {
+    mx.set(REST_X);
+    my.set(REST_Y);
+  };
+
   return (
     <Box sx={{ width: "100%", maxWidth: 720, mx: "auto" }}>
       <Box sx={{ textAlign: "center", mb: 2 }}>
@@ -136,6 +156,8 @@ const Cabinet: React.FC<{ user: CabinetUser }> = ({ user }) => {
             background: "radial-gradient(ellipse at 50% 0%, #4b3a2c 0%, #231a13 55%, #140f0b 100%)",
             boxShadow: "inset 0 0 40px rgba(0,0,0,.7)",
           }}
+          onPointerMove={onMove}
+          onPointerLeave={onLeave}
         >
           {shelves.map((row, si) => (
             <Box key={si} sx={{ mb: 1 }}>
@@ -185,12 +207,25 @@ const Cabinet: React.FC<{ user: CabinetUser }> = ({ user }) => {
             </Box>
           ))}
 
+          {/* Lighting: dim everything away from the cursor, then add a warm spotlight on top */}
+          <motion.div
+            style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 2, background: shade }}
+          />
+          <motion.div
+            style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 3, background: light, mixBlendMode: "soft-light" }}
+          />
+
           {/* Glass reflection */}
-          <Box
-            sx={{
+          <motion.div
+            style={{
               position: "absolute",
-              inset: 0,
+              top: 0,
+              bottom: 0,
+              left: -40,
+              right: -40,
+              x: glassX,
               pointerEvents: "none",
+              zIndex: 4,
               background:
                 "linear-gradient(115deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,.02) 35%, transparent 36%, transparent 60%, rgba(255,255,255,.05) 61%, transparent 75%)",
             }}
