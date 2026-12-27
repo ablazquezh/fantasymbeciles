@@ -927,10 +927,10 @@ const LeaguePage: NextPage<LeagueProps> = ({dbleague, topScorers, leagueTable, d
 
       {view === "home" && (leagueFinished ? (
         <Chip color="success" label={`Liga finalizada${winnerName ? ` · Campeón: ${winnerName}` : ""}`}
-          sx={{ position: 'absolute', top: '26px', right: '170px' }} />
+          sx={{ position: 'absolute', top: '26px', right: '340px' }} />
       ) : (
         <Button variant="contained" color="success" disabled={!allMatchesPlayed}
-          sx={{ width: 150, position: 'absolute', top: '20px', right: '170px', }}
+          sx={{ width: 150, position: 'absolute', top: '20px', right: '340px', }}
           onClick={() => finishLeague()}
         >
           finalizar liga
