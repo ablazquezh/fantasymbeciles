@@ -1,15 +1,8 @@
 import { NextApiRequest, NextApiResponse } from "next";
 import { Prisma, PrismaClient } from "@prisma/client";
+import { legacyLeaguesFor } from "@/lib/legacyLeagues";
 
 const prisma = new PrismaClient();
-
-// Leagues won before this app tracked them ("ligas en blanco y negro"), added to leagues_won.
-const LEGACY_LEAGUES_WON: Record<string, number> = {
-  spartan: 2,
-  zetunio: 3,
-  javi4511: 1,
-  alosero13: 1,
-};
 
 // Aggregated per-user stats over finished/unfinished leagues of a type.
 // `since` / `until` (YYYY-MM-DD, optional, inclusive): only leagues created within that range count.
@@ -43,7 +36,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       // Legacy leagues predate every registered league, so they only count when no `since` filter is set.
       if (!since) {
         for (const u of userHistory) {
-          u.leagues_won += LEGACY_LEAGUES_WON[String(u.user_name).toLowerCase()] ?? 0;
+          u.leagues_won += legacyLeaguesFor(u.user_name);
         }
       }
       res.status(200).json(userHistory);

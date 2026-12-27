@@ -1,5 +1,6 @@
 import React, { useState, useMemo, ReactNode, useEffect  } from "react";
-import { Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, TablePagination, Card, Box, IconButton, TextField, MenuItem, Select, InputLabel, FormControl } from "@mui/material";
+import TrophyCabinet from "./TrophyCabinet";
+import { ToggleButton, ToggleButtonGroup, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, TablePagination, Card, Box, IconButton, TextField, MenuItem, Select, InputLabel, FormControl } from "@mui/material";
 
 
 interface HistoryData {
@@ -41,6 +42,7 @@ const TrophyRoom: React.FC<TrophyRoomProps> = () => {
     const [leagueOptions, setLeagueOptions] = useState<{ ID: number; league_name: string; created_at: string }[]>([]);
     const [since, setSince] = useState<string>("");
     const [until, setUntil] = useState<string>("");
+    const [view, setView] = useState<"cabinet" | "table">("cabinet");
 
     // Leagues available for the "Desde" filter, oldest first
     useEffect(() => {
@@ -71,11 +73,38 @@ const TrophyRoom: React.FC<TrophyRoomProps> = () => {
 
     const columns = Object.keys(columnNames)
 
+    const viewToggle = (
+        <Box sx={{ display: "flex", justifyContent: "center", marginTop: 11 }}>
+            <ToggleButtonGroup
+                exclusive
+                size="small"
+                value={view}
+                onChange={(_, v) => v && setView(v)}
+            >
+                <ToggleButton value="cabinet">Vitrinas</ToggleButton>
+                <ToggleButton value="table">Clasificación histórica</ToggleButton>
+            </ToggleButtonGroup>
+        </Box>
+    );
+
+    if (view === "cabinet") {
+        return (
+            <>
+                {viewToggle}
+                <Paper sx={{ padding: 4, marginTop: 2 }}>
+                    <TrophyCabinet />
+                </Paper>
+            </>
+        );
+    }
+
     return (
+        <>
+        {viewToggle}
         <Paper
   sx={{
     padding: 4,
-    marginTop: 11,
+    marginTop: 2,
     display: "flex",
     justifyContent: "center",
     alignItems: "center",
@@ -173,7 +202,7 @@ const TrophyRoom: React.FC<TrophyRoomProps> = () => {
   </TableContainer>
   </Box>
 </Paper>
-
+        </>
     );
     };
 
