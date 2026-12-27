@@ -15,7 +15,11 @@ type CabinetItem = { key: string; legacy: boolean; title: React.ReactNode };
 
 const TROPHIES_PER_SHELF = 4;
 const MIN_SHELVES = 2;
-const IMG = "/static/trophies";
+// Images live in public/static (same folder as the rest of the app images).
+const IMG_BASE = "/static";
+const IMG_TROPHY = `${IMG_BASE}/trophyroom_trofeo.png`;          // registered league
+const IMG_TROPHY_LEGACY = `${IMG_BASE}/trophyroom_trofeobn.png`; // "blanco y negro" league
+const IMG_SHELF = `${IMG_BASE}/trophyroom_vitrina.png`;
 
 const toItems = (u: CabinetUser): CabinetItem[] => [
   // Pre-app leagues first: they are the oldest
@@ -104,7 +108,7 @@ const Cabinet: React.FC<{ user: CabinetUser }> = ({ user }) => {
                     leaveTouchDelay={2500}
                   >
                     <motion.img
-                      src={`${IMG}/${item.legacy ? "trophy_legacy" : "trophy"}.png`}
+                      src={item.legacy ? IMG_TROPHY_LEGACY : IMG_TROPHY}
                       alt={item.legacy ? "Liga en blanco y negro" : "Copa"}
                       draggable={false}
                       whileHover={{ y: -8, scale: 1.06 }}
@@ -120,7 +124,7 @@ const Cabinet: React.FC<{ user: CabinetUser }> = ({ user }) => {
                   </Tooltip>
                 ))}
               </Box>
-              <img src={`${IMG}/shelf.png`} alt="" draggable={false} style={{ width: "100%", display: "block" }} />
+              <img src={IMG_SHELF} alt="" draggable={false} style={{ width: "100%", display: "block" }} />
             </Box>
           ))}
 
