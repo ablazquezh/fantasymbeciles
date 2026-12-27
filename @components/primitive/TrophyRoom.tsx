@@ -4,6 +4,7 @@ import { Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper
 
 interface HistoryData {
     user_name: string;
+    leagues_won: number;
     matches_played: number;
     victories: number;
     draws: number;
@@ -18,6 +19,7 @@ interface HistoryData {
 
 const columnNames = {
     user_name: "Jugador",
+    leagues_won: "Ligas ganadas",
     total_points: "Pts.",
     matches_played: "PJ",
     victories: "PG",
@@ -36,17 +38,32 @@ interface TrophyRoomProps {
 const TrophyRoom: React.FC<TrophyRoomProps> = () => {
 
     const [historyData, setHistoryData] = useState<HistoryData[]>([]);
+    const [leagueOptions, setLeagueOptions] = useState<{ ID: number; league_name: string; created_at: string }[]>([]);
+    const [since, setSince] = useState<string>("");
+
+    // Leagues available for the "Desde" filter, oldest first
+    useEffect(() => {
+        const fetchLeagues = async () => {
+            const res = await fetch(`/api/leagues`);
+            const data = await res.json();
+            const raw = (data.leagues ?? [])
+                .filter((l: any) => l.type === "raw" && l.created_at)
+                .sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+            setLeagueOptions(raw);
+        };
+        fetchLeagues();
+    }, []);
 
     useEffect(() => {
-
-        const fetchTeams = async () => {
-            const res = await fetch(`/api/userhistory?leagueType=raw`);
+        const fetchHistory = async () => {
+            const params = new URLSearchParams({ leagueType: "raw" });
+            if (since) params.set("since", since);
+            const res = await fetch(`/api/userhistory?${params.toString()}`);
             const data = await res.json();
-            setHistoryData(data);
+            setHistoryData(Array.isArray(data) ? data : []);
         };
-
-        fetchTeams();
-    }, []);
+        fetchHistory();
+    }, [since]);
 
     const columns = Object.keys(columnNames)
 
@@ -60,6 +77,26 @@ const TrophyRoom: React.FC<TrophyRoomProps> = () => {
     alignItems: "center",
   }}
 >
+  <Box sx={{ width: "100%" }}>
+  <FormControl size="small" sx={{ minWidth: 320, mb: 2 }}>
+    <InputLabel id="since-label">Desde</InputLabel>
+    <Select
+      labelId="since-label"
+      label="Desde"
+      value={since}
+      onChange={(e) => setSince(e.target.value as string)}
+    >
+      <MenuItem value="">Todas las ligas</MenuItem>
+      {leagueOptions.map((l) => {
+        const date = new Date(l.created_at);
+        return (
+          <MenuItem key={l.ID} value={date.toISOString().slice(0, 10)}>
+            {l.league_name?.trim()} ({date.toLocaleDateString("es-ES")})
+          </MenuItem>
+        );
+      })}
+    </Select>
+  </FormControl>
   <TableContainer sx={{ overflowY: "auto" }}>
     <Table stickyHeader>
       <TableHead>
@@ -120,6 +157,7 @@ const TrophyRoom: React.FC<TrophyRoomProps> = () => {
       </TableBody>
     </Table>
   </TableContainer>
+  </Box>
 </Paper>
 
     );

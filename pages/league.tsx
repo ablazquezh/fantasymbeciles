@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef} from 'react'
 import { useRouter } from "next/router";
-import { Table, TableBody, TableCell, TableContainer, TableHead, TableRow, List,  ListItem,  ListItemText,  Box, Typography, Chip, Divider, Paper, Button } from "@mui/material";
+import { Table, TableBody, TableCell, TableContainer, TableHead, TableRow, List,  ListItem,  ListItemText,  Box, Typography, Chip, Divider, Paper, Button, Dialog, DialogTitle, DialogContent, DialogActions, FormControl, InputLabel, Select, MenuItem } from "@mui/material";
 import { GetServerSidePropsContext, NextPage } from 'next';
 import { PrismaClient, Prisma, users, leagues, matches, players, goals, cards, injuries, team_budget, bonus, diagram_positions } from "@prisma/client";
 import generateRoundRobinSchedule from '@/@components/utils/scheduleGenerator';
@@ -237,6 +237,45 @@ const LeaguePage: NextPage<LeagueProps> = ({dbleague, topScorers, leagueTable, d
   
   const [updatedGoals, setUpdatedGoals] = useState<boolean>(false);
   const [updatedMatches, setUpdatedMatches] = useState<boolean>(false);
+
+  // Finish league
+  const [leagueFinished, setLeagueFinished] = useState<boolean>(dbleague.finished ?? false);
+  const [winnerName, setWinnerName] = useState<string | null>(
+    dbleague.winner_team_id_fk ? (leagueTable.find((t: any) => t.team_id === dbleague.winner_team_id_fk)?.team_name ?? null) : null
+  );
+  const [tiedTeams, setTiedTeams] = useState<{ team_id: number; team_name: string }[] | null>(null);
+  const [selectedWinner, setSelectedWinner] = useState<number | "">("");
+  const [finishError, setFinishError] = useState<string | null>(null);
+
+  const allMatchesPlayed = !!schedule &&
+    [...schedule.ida, ...schedule.vuelta].every((day: any) => day.matches.every((m: any) => m.played));
+
+  const finishLeague = async (winnerTeamId?: number) => {
+    setFinishError(null);
+    try {
+      const res = await fetch("/api/finishleague", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leagueId: dbleague.ID, winnerTeamId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFinishError(data.error ?? "Error al finalizar la liga");
+        return;
+      }
+      if (data.needsWinner) {
+        setSelectedWinner("");
+        setTiedTeams(data.tiedTeams);
+        return;
+      }
+      setTiedTeams(null);
+      setLeagueFinished(true);
+      setWinnerName(data.winnerTeamName ?? null);
+    } catch (error) {
+      console.error("Request failed:", error);
+      setFinishError("Error al finalizar la liga");
+    }
+  };
 
   const [transferRecords, setTransferRecords] = useState<any[]>([])
   const [budgetRecords, setBudgetRecords] = useState<any[]>([])
@@ -885,6 +924,44 @@ const LeaguePage: NextPage<LeagueProps> = ({dbleague, topScorers, leagueTable, d
       }
 
       <TeamSelectDropdown equipos={Array.from(new Set(leagueTeamsInfo.map(x => x.team_name)))} onEquipoSeleccionado={handleEquipoSeleccionado} />
+
+      {view === "home" && (leagueFinished ? (
+        <Chip color="success" label={`Liga finalizada${winnerName ? ` · Campeón: ${winnerName}` : ""}`}
+          sx={{ position: 'absolute', top: '26px', right: '170px' }} />
+      ) : (
+        <Button variant="contained" color="success" disabled={!allMatchesPlayed}
+          sx={{ width: 150, position: 'absolute', top: '20px', right: '170px', }}
+          onClick={() => finishLeague()}
+        >
+          finalizar liga
+        </Button>
+      ))}
+      {finishError && view === "home" && (
+        <Typography color="error" sx={{ position: 'absolute', top: '70px', right: '0%' }}>{finishError}</Typography>
+      )}
+
+      <Dialog open={tiedTeams !== null} onClose={() => setTiedTeams(null)}>
+        <DialogTitle>Empate en cabeza</DialogTitle>
+        <DialogContent>
+          <Typography sx={{ mb: 2 }}>Elige el equipo ganador de la finalísima:</Typography>
+          <FormControl fullWidth size="small">
+            <InputLabel id="winner-label">Campeón</InputLabel>
+            <Select labelId="winner-label" label="Campeón" value={selectedWinner}
+              onChange={(e) => setSelectedWinner(e.target.value as number)}>
+              {tiedTeams?.map((t) => (
+                <MenuItem key={t.team_id} value={t.team_id}>{t.team_name}</MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setTiedTeams(null)}>Cancelar</Button>
+          <Button variant="contained" disabled={selectedWinner === ""}
+            onClick={() => finishLeague(selectedWinner as number)}>
+            Finalizar liga
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <Button variant="contained" color="primary" disabled={false}
         sx={{ width: 150, position: 'absolute', top: '20px', right: '0%', }}
